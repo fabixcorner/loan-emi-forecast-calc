@@ -4,6 +4,7 @@ import { Plus, ChevronUp, CalendarDays, PartyPopper, Calculator, CalendarRange, 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import calculatorIcon from "@/assets/calculator.png";
 import { UserMenu } from "@/components/UserMenu";
+import { AuthModal } from "@/components/AuthModal";
 import { LoanInputSection } from "@/components/LoanInputSection";
 import { PartPaymentSection, PartPayment } from "@/components/PartPaymentSection";
 import { LoanSummary } from "@/components/LoanSummary";
@@ -116,6 +117,7 @@ const Index = () => {
   const isDark = theme === "dark";
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Lock body scroll while mobile drawer is open, close on Escape
   useEffect(() => {
@@ -514,6 +516,7 @@ const Index = () => {
                     onSavedCurrent={handleSavedCurrent}
                     onNewLoan={handleNewLoan}
                     openLoadOnLoginRef={openLoadOnLoginRef}
+                    onRequestLogin={() => setShowAuthModal(true)}
                     onCloseDrawer={() => setHeaderMenuOpen(false)}
                   />
                   <DropdownMenuSeparator />
@@ -569,6 +572,7 @@ const Index = () => {
               onSavedCurrent={handleSavedCurrent}
               onNewLoan={handleNewLoan}
               openLoadOnLoginRef={openLoadOnLoginRef}
+              onRequestLogin={() => setShowAuthModal(true)}
               onCloseDrawer={() => setMobileMenuOpen(false)}
             />
             <div
@@ -599,6 +603,8 @@ const Index = () => {
           </div>
         </aside>
       </div>
+
+      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
 
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-0 py-8 pb-24 md:pb-8">
         {isScheduleView ? (
