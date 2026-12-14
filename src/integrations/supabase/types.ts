@@ -59,6 +59,7 @@ export type Database = {
           loan_tenure: number
           name: string
           part_payments: Json | null
+          reducing_method: string
           scoring_weights: Json | null
           start_month: number
           start_year: number
@@ -76,6 +77,7 @@ export type Database = {
           loan_tenure: number
           name: string
           part_payments?: Json | null
+          reducing_method?: string
           scoring_weights?: Json | null
           start_month: number
           start_year: number
@@ -92,6 +94,7 @@ export type Database = {
           loan_tenure?: number
           name?: string
           part_payments?: Json | null
+          reducing_method?: string
           scoring_weights?: Json | null
           start_month?: number
           start_year?: number
