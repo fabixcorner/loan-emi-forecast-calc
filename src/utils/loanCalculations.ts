@@ -1,5 +1,7 @@
 
-import { PartPayment } from "@/components/PartPaymentSection";
+import type { PartPayment } from "@/components/PartPaymentSection";
+
+export type ReducingMethod = "monthly" | "daily";
 
 interface LoanCalculationResult {
   emi: number;
@@ -21,7 +23,7 @@ interface LoanCalculationResult {
   }[];
 }
 
-export const calculateLoanEMI = (
+const calculateMonthlyLoanEMI = (
   principal: number,
   annualRate: number,
   tenureYears: number,
@@ -234,3 +236,181 @@ export const calculateLoanEMI = (
     chartData,
   };
 };
+
+interface DailyPeriod {
+  month: number;
+  year: number;
+  start: Date;
+  end: Date;
+  rate: number;
+}
+
+const toUtcMonthStart = (year: number, monthIndex: number) =>
+  new Date(Date.UTC(year, monthIndex, 1));
+
+const isLeapYear = (year: number) =>
+  year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+
+const getDailyPeriodRate = (start: Date, end: Date, annualRate: number) => {
+  let rate = 0;
+  for (let timestamp = start.getTime(); timestamp < end.getTime(); timestamp += 86_400_000) {
+    const day = new Date(timestamp);
+    rate += annualRate / 100 / (isLeapYear(day.getUTCFullYear()) ? 366 : 365);
+  }
+  return rate;
+};
+
+const getDailyEMI = (balance: number, periodRates: number[]) => {
+  if (periodRates.length === 0) return 0;
+  let discountFactor = 1;
+  let presentValueFactor = 0;
+  for (const rate of periodRates) {
+    discountFactor *= 1 + rate;
+    presentValueFactor += 1 / discountFactor;
+  }
+  return balance / presentValueFactor;
+};
+
+const calculateDailyLoanEMI = (
+  principal: number,
+  annualRate: number,
+  tenureYears: number,
+  startMonth: number,
+  startYear: number,
+  partPayments: PartPayment[] = [],
+): LoanCalculationResult => {
+  if (!isFinite(principal) || principal <= 0) throw new Error("Principal must be a positive number");
+  if (!isFinite(annualRate) || annualRate < 0) throw new Error("Annual rate must be a non-negative number");
+  if (!isFinite(tenureYears) || tenureYears <= 0) throw new Error("Tenure must be a positive number");
+  if (startMonth < 1 || startMonth > 12 || !Number.isInteger(startMonth)) {
+    throw new Error("Start month must be an integer between 1 and 12");
+  }
+  if (!Number.isInteger(startYear) || startYear < 1900 || startYear > 2200) {
+    throw new Error("Start year must be a valid year");
+  }
+
+  const safePrincipal = Math.min(principal, 1e12);
+  const safeRate = Math.min(annualRate, 100);
+  const safeTenure = Math.min(tenureYears, 50);
+  const totalMonths = safeTenure * 12;
+  const periods: DailyPeriod[] = Array.from({ length: totalMonths }, (_, index) => {
+    const start = toUtcMonthStart(startYear, startMonth - 1 + index);
+    const end = toUtcMonthStart(startYear, startMonth - 1 + index + 1);
+    return {
+      month: start.getUTCMonth() + 1,
+      year: start.getUTCFullYear(),
+      start,
+      end,
+      rate: getDailyPeriodRate(start, end, safeRate),
+    };
+  });
+  const periodRates = periods.map((period) => period.rate);
+
+  type ScheduledPayment = { date: Date; amount: number; strategy: PartPayment["strategy"] };
+  const scheduledPayments: ScheduledPayment[] = [];
+  const originalEnd = toUtcMonthStart(startYear, startMonth - 1 + totalMonths);
+  partPayments.forEach((payment) => {
+    const start = new Date(Date.UTC(payment.year, payment.month - 1, payment.day ?? 1));
+    if (payment.frequency === "one-time") {
+      scheduledPayments.push({ date: start, amount: payment.amount, strategy: payment.strategy });
+      return;
+    }
+
+    const increment = payment.frequency === "monthly" ? 1
+      : payment.frequency === "quarterly" ? 3
+      : payment.frequency === "half-yearly" ? 6 : 12;
+    let monthOffset = 0;
+    while (true) {
+      const monthStart = toUtcMonthStart(payment.year, payment.month - 1 + monthOffset);
+      if (monthStart.getTime() > originalEnd.getTime()) break;
+      const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
+      const date = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), Math.min(payment.day ?? 1, lastDay)));
+      scheduledPayments.push({ date, amount: payment.amount, strategy: payment.strategy });
+      monthOffset += increment;
+    }
+  });
+  scheduledPayments.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  let remainingBalance = safePrincipal;
+  let totalInterestPaid = 0;
+  let principalPaidTotal = 0;
+  let currentEMI = getDailyEMI(remainingBalance, periodRates);
+  let paymentIndex = 0;
+  const schedule: LoanCalculationResult["schedule"] = [];
+  const chartData: LoanCalculationResult["chartData"] = [];
+
+  for (let periodIndex = 0; periodIndex < periods.length && remainingBalance > 0.01; periodIndex++) {
+    const period = periods[periodIndex];
+    let interestAmount = 0;
+    let partPaymentAmount = 0;
+    let hasReduceEMIPayment = false;
+    let eventIndex = paymentIndex;
+
+    for (let timestamp = period.start.getTime(); timestamp < period.end.getTime(); timestamp += 86_400_000) {
+      while (eventIndex < scheduledPayments.length && scheduledPayments[eventIndex].date.getTime() === timestamp) {
+        const payment = scheduledPayments[eventIndex];
+        const appliedAmount = Math.min(payment.amount, remainingBalance);
+        remainingBalance -= appliedAmount;
+        partPaymentAmount += appliedAmount;
+        if (appliedAmount > 0 && payment.strategy === "reduce-emi") hasReduceEMIPayment = true;
+        eventIndex++;
+      }
+      if (remainingBalance > 0) {
+        const day = new Date(timestamp);
+        const daysInYear = isLeapYear(day.getUTCFullYear()) ? 366 : 365;
+        interestAmount += remainingBalance * safeRate / 100 / daysInYear;
+      }
+    }
+    paymentIndex = eventIndex;
+
+    const balanceWithInterest = remainingBalance + interestAmount;
+    const emiForThisMonth = Math.min(currentEMI, balanceWithInterest);
+    const principalAmount = Math.min(remainingBalance, Math.max(0, emiForThisMonth - interestAmount));
+    remainingBalance = Math.max(0, balanceWithInterest - emiForThisMonth);
+    totalInterestPaid += interestAmount;
+    principalPaidTotal += principalAmount + partPaymentAmount;
+    if (remainingBalance < 0.01) remainingBalance = 0;
+
+    schedule.push({
+      month: period.month,
+      year: period.year,
+      emiAmount: emiForThisMonth,
+      principalAmount,
+      interestAmount,
+      remainingBalance,
+      partPayment: partPaymentAmount,
+    });
+
+    if (period.month === 12 || remainingBalance === 0) {
+      chartData.push({
+        year: period.year - startYear + 1,
+        remainingBalance,
+        principalPaid: principalPaidTotal,
+      });
+    }
+
+    if (hasReduceEMIPayment && remainingBalance > 0) {
+      currentEMI = getDailyEMI(remainingBalance, periodRates.slice(periodIndex + 1));
+    }
+  }
+
+  return {
+    emi: getDailyEMI(safePrincipal, periodRates),
+    totalInterest: totalInterestPaid,
+    totalAmount: safePrincipal + totalInterestPaid,
+    schedule,
+    chartData,
+  };
+};
+
+export const calculateLoanEMI = (
+  principal: number,
+  annualRate: number,
+  tenureYears: number,
+  startMonth: number,
+  startYear: number,
+  partPayments: PartPayment[] = [],
+  reducingMethod: ReducingMethod = "monthly",
+): LoanCalculationResult => reducingMethod === "daily"
+  ? calculateDailyLoanEMI(principal, annualRate, tenureYears, startMonth, startYear, partPayments)
+  : calculateMonthlyLoanEMI(principal, annualRate, tenureYears, startMonth, startYear, partPayments);
