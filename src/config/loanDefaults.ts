@@ -9,6 +9,7 @@ export const LOAN_DEFAULTS: {
   LOAN_AMOUNT: number;
   INTEREST_RATE: number;
   TENURE_YEARS: number;
+  REDUCING_METHOD: "monthly" | "daily";
 } = {
   /** Default loan principal in rupees. */
   LOAN_AMOUNT: 2000000, // 20 lakhs
@@ -16,6 +17,8 @@ export const LOAN_DEFAULTS: {
   INTEREST_RATE: 8.0,
   /** Default loan tenure in years. */
   TENURE_YEARS: 15,
+  /** Preserve the calculator's original interest calculation by default. */
+  REDUCING_METHOD: "monthly",
 };
 
 /**

@@ -79,6 +79,7 @@ export const UserMenu = ({ onLoadCalculation, getCurrentData, currentLoanId, cur
         loan_amount: currentData.loanAmount,
         interest_rate: currentData.interestRate,
         loan_tenure: currentData.loanTenure,
+        reducing_method: currentData.reducingMethod,
         start_month: currentData.startMonth,
         start_year: currentData.startYear,
         part_payments: currentData.partPayments as unknown as Json,

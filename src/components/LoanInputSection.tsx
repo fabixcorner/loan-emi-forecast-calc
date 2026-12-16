@@ -18,6 +18,8 @@ interface LoanInputSectionProps {
   setStartMonth: (month: number) => void;
   startYear: number;
   setStartYear: (year: number) => void;
+  reducingMethod: "monthly" | "daily";
+  setReducingMethod: (method: "monthly" | "daily") => void;
 }
 
 export const LoanInputSection = ({
@@ -31,6 +33,8 @@ export const LoanInputSection = ({
   setStartMonth,
   startYear,
   setStartYear,
+  reducingMethod,
+  setReducingMethod,
 }: LoanInputSectionProps) => {
   const { formatCompact: formatAmount, formatCompactLabel } = useCurrency();
 
@@ -57,6 +61,30 @@ export const LoanInputSection = ({
         <CardTitle className="text-xl font-semibold">Loan Details</CardTitle>
       </CardHeader>
       <CardContent className="p-5 space-y-5">
+        <div className="flex items-center gap-4">
+          <div className="flex-shrink-0 w-20 sm:w-32">
+            <Label htmlFor="reducingMethod" className="text-xs sm:text-sm font-medium text-foreground leading-tight">
+              Interest Method
+            </Label>
+          </div>
+          <div className="w-4/5 space-y-1.5">
+            <Select value={reducingMethod} onValueChange={(value: "monthly" | "daily") => setReducingMethod(value)}>
+              <SelectTrigger id="reducingMethod" className="h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="monthly">Monthly Reducing</SelectItem>
+                <SelectItem value="daily">Daily Reducing</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {reducingMethod === "daily"
+                ? "Interest accrues daily; part payments take effect on their selected day."
+                : "Interest is calculated monthly on the outstanding balance."}
+            </p>
+          </div>
+        </div>
+
         {/* Loan Start Date */}
         <div className="space-y-2.5">
           <div className="flex items-center gap-4">

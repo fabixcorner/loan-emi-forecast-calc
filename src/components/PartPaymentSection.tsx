@@ -32,6 +32,7 @@ export interface PartPayment {
   id: string;
   month: number;
   year: number;
+  day?: number;
   amount: number;
   frequency: 'one-time' | 'monthly' | 'quarterly' | 'half-yearly' | 'yearly';
   strategy: 'reduce-tenure' | 'reduce-emi';
@@ -62,6 +63,7 @@ export const PartPaymentSection = ({
   const [newPayment, setNewPayment] = useState<Omit<PartPayment, 'id'>>({
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
+    day: new Date().getDate(),
     amount: 100000,
     frequency: 'one-time',
     strategy: 'reduce-tenure',
@@ -165,8 +167,7 @@ export const PartPaymentSection = ({
       
       // Reset form
       setNewPayment({
-        month: new Date().getMonth() + 1,
-        year: new Date().getFullYear(),
+      ...resetNewPaymentDate(),
         amount: 100000,
         frequency: 'one-time',
         strategy: 'reduce-tenure',
@@ -180,6 +181,7 @@ export const PartPaymentSection = ({
     setNewPayment({
       month: payment.month,
       year: payment.year,
+      day: payment.day ?? 1,
       amount: payment.amount,
       frequency: payment.frequency,
       strategy: payment.strategy,
@@ -190,8 +192,7 @@ export const PartPaymentSection = ({
 
   const cancelEdit = () => {
     setNewPayment({
-      month: new Date().getMonth() + 1,
-      year: new Date().getFullYear(),
+        ...resetNewPaymentDate(),
       amount: 100000,
       frequency: 'one-time',
       strategy: 'reduce-tenure',
@@ -252,6 +253,27 @@ export const PartPaymentSection = ({
     return months;
   };
 
+  const getDayOptions = () => {
+    const daysInMonth = new Date(newPayment.year, newPayment.month, 0).getDate();
+    return Array.from({ length: daysInMonth }, (_, index) => index + 1);
+  };
+
+  const setPaymentMonth = (month: number) => {
+    const maxDay = new Date(newPayment.year, month, 0).getDate();
+    setNewPayment((prev) => ({ ...prev, month, day: Math.min(prev.day ?? 1, maxDay) }));
+  };
+
+  const setPaymentYear = (year: number) => {
+    const maxDay = new Date(year, newPayment.month, 0).getDate();
+    setNewPayment((prev) => ({ ...prev, year, day: Math.min(prev.day ?? 1, maxDay) }));
+  };
+
+  const resetNewPaymentDate = () => ({
+    month: new Date().getMonth() + 1,
+    year: new Date().getFullYear(),
+    day: new Date().getDate(),
+  });
+
   const getMonthName = (month: number) => {
     const months = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -293,7 +315,7 @@ export const PartPaymentSection = ({
                   <div className="grid grid-cols-2 gap-3">
                     <Select 
                       value={newPayment.month.toString()} 
-                      onValueChange={(value) => setNewPayment(prev => ({ ...prev, month: parseInt(value) }))}
+                      onValueChange={(value) => setPaymentMonth(parseInt(value))}
                     >
                       <SelectTrigger className={`h-9 ${isDuplicate ? 'border-destructive ring-1 ring-destructive' : ''}`}>
                         <SelectValue />
@@ -309,7 +331,7 @@ export const PartPaymentSection = ({
                     
                     <Select 
                       value={newPayment.year.toString()} 
-                      onValueChange={(value) => setNewPayment(prev => ({ ...prev, year: parseInt(value) }))}
+                      onValueChange={(value) => setPaymentYear(parseInt(value))}
                     >
                       <SelectTrigger className={`h-9 ${isDuplicate ? 'border-destructive ring-1 ring-destructive' : ''}`}>
                         <SelectValue />
@@ -323,6 +345,19 @@ export const PartPaymentSection = ({
                       </SelectContent>
                     </Select>
                   </div>
+                  <Select
+                    value={(newPayment.day ?? 1).toString()}
+                    onValueChange={(value) => setNewPayment((prev) => ({ ...prev, day: parseInt(value) }))}
+                  >
+                    <SelectTrigger className="h-9" aria-label="Part payment day">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getDayOptions().map((day) => (
+                        <SelectItem key={day} value={day.toString()}>{day}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {isDuplicate && (
                     <p className="text-xs text-destructive font-medium">
                       A part payment already exists for {getMonthName(newPayment.month)} {newPayment.year}
@@ -445,7 +480,7 @@ export const PartPaymentSection = ({
                   >
                      <div className="flex-1">
                       <div className="text-sm font-medium text-foreground">
-                        {getMonthName(payment.month)} {payment.year}
+                        {getMonthName(payment.month)} {payment.day ?? 1}, {payment.year}
                       </div>
                       <div className="text-xs text-muted-foreground flex items-center gap-2">
                         <span>{formatAmount(payment.amount)} • {payment.frequency === 'one-time' ? 'One-time' : payment.frequency === 'half-yearly' ? 'Half-Yearly' : payment.frequency.charAt(0).toUpperCase() + payment.frequency.slice(1)}</span>

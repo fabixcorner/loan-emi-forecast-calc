@@ -85,6 +85,7 @@ const PartPaymentSchema = z.object({
   month: z.number().min(1).max(12),
   year: z.number().min(2000).max(2100),
   amount: z.number().positive(),
+  day: z.number().min(1).max(31).optional(),
   frequency: z.enum(['one-time', 'monthly', 'quarterly', 'half-yearly', 'yearly']),
   strategy: z.enum(['reduce-tenure', 'reduce-emi']),
   notes: z.string().optional()
@@ -97,6 +98,7 @@ const Index = () => {
   const [loanAmount, setLoanAmount] = useState(LOAN_DEFAULTS.LOAN_AMOUNT);
   const [interestRate, setInterestRate] = useState(LOAN_DEFAULTS.INTEREST_RATE);
   const [loanTenure, setLoanTenure] = useState(LOAN_DEFAULTS.TENURE_YEARS);
+  const [reducingMethod, setReducingMethod] = useState<"monthly" | "daily">(LOAN_DEFAULTS.REDUCING_METHOD);
   const [startMonth, setStartMonth] = useState<number>(getDefaultStartMonth());
   const [startYear, setStartYear] = useState<number>(getDefaultStartYear());
   const [partPayments, setPartPayments] = useState<PartPayment[]>([]);
@@ -174,6 +176,7 @@ const Index = () => {
       if (s.loanAmount != null) setLoanAmount(s.loanAmount);
       if (s.interestRate != null) setInterestRate(s.interestRate);
       if (s.loanTenure != null) setLoanTenure(s.loanTenure);
+      if (s.reducingMethod === "monthly" || s.reducingMethod === "daily") setReducingMethod(s.reducingMethod);
       if (s.startMonth != null) setStartMonth(s.startMonth);
       if (s.startYear != null) setStartYear(s.startYear);
       if (Array.isArray(s.partPayments)) setPartPayments(s.partPayments);
@@ -199,13 +202,14 @@ const Index = () => {
           loanAmount,
           interestRate,
           loanTenure,
+          reducingMethod,
           startMonth,
           startYear,
           partPayments,
         })
       );
     } catch {}
-  }, [user, currentLoanId, currentLoanName, loadedSnapshot, loanAmount, interestRate, loanTenure, startMonth, startYear, partPayments]);
+  }, [user, currentLoanId, currentLoanName, loadedSnapshot, loanAmount, interestRate, loanTenure, reducingMethod, startMonth, startYear, partPayments]);
 
   // Get current data for saving
   const getCurrentData = useCallback(() => {
@@ -227,6 +231,7 @@ const Index = () => {
       loanAmount,
       interestRate,
       loanTenure,
+      reducingMethod,
       startMonth,
       startYear,
       partPayments,
@@ -234,13 +239,14 @@ const Index = () => {
       scoringWeights: { ...DEFAULT_SCORING_WEIGHTS }, // default, will be overridden by component state
       affordabilityInputs,
     };
-  }, [loanAmount, interestRate, loanTenure, startMonth, startYear, partPayments]);
+  }, [loanAmount, interestRate, loanTenure, reducingMethod, startMonth, startYear, partPayments]);
 
   // Load saved calculation
   const handleLoadCalculation = useCallback((data: any) => {
     setLoanAmount(data.loanAmount);
     setInterestRate(data.interestRate);
     setLoanTenure(data.loanTenure);
+    setReducingMethod(data.reducingMethod === "daily" ? "daily" : "monthly");
     setStartMonth(data.startMonth);
     setStartYear(data.startYear);
     setPartPayments(data.partPayments || []);
@@ -264,6 +270,7 @@ const Index = () => {
       loanAmount: data.loanAmount,
       interestRate: data.interestRate,
       loanTenure: data.loanTenure,
+      reducingMethod: data.reducingMethod === "daily" ? "daily" : "monthly",
       startMonth: data.startMonth,
       startYear: data.startYear,
       partPayments: data.partPayments || [],
@@ -282,6 +289,7 @@ const Index = () => {
     setLoanAmount(LOAN_DEFAULTS.LOAN_AMOUNT);
     setInterestRate(LOAN_DEFAULTS.INTEREST_RATE);
     setLoanTenure(LOAN_DEFAULTS.TENURE_YEARS);
+    setReducingMethod(LOAN_DEFAULTS.REDUCING_METHOD);
     setStartMonth(getDefaultStartMonth());
     setStartYear(getDefaultStartYear());
     setPartPayments([]);
@@ -296,6 +304,7 @@ const Index = () => {
     loanAmount,
     interestRate,
     loanTenure,
+    reducingMethod,
     startMonth,
     startYear,
     partPayments,
@@ -313,6 +322,9 @@ const Index = () => {
       if (prev.loanAmount !== loanAmount) diffs.push(`Loan amount: ${formatCurrency(prev.loanAmount)} → ${formatCurrency(loanAmount)}`);
       if (prev.interestRate !== interestRate) diffs.push(`Interest rate: ${prev.interestRate}% → ${interestRate}%`);
       if (prev.loanTenure !== loanTenure) diffs.push(`Tenure: ${prev.loanTenure} yrs → ${loanTenure} yrs`);
+      if ((prev.reducingMethod || "monthly") !== reducingMethod) {
+        diffs.push(`Interest method: ${(prev.reducingMethod || "monthly") === "daily" ? "Daily" : "Monthly"} → ${reducingMethod === "daily" ? "Daily" : "Monthly"}`);
+      }
       if (prev.startMonth !== startMonth || prev.startYear !== startYear) {
         diffs.push(`Start date: ${months[prev.startMonth-1]} ${prev.startYear} → ${months[startMonth-1]} ${startYear}`);
       }
@@ -334,6 +346,7 @@ const Index = () => {
       setLoanAmount(prev.loanAmount);
       setInterestRate(prev.interestRate);
       setLoanTenure(prev.loanTenure);
+      setReducingMethod(prev.reducingMethod === "daily" ? "daily" : "monthly");
       setStartMonth(prev.startMonth);
       setStartYear(prev.startYear);
       setPartPayments(prev.partPayments || []);
@@ -345,11 +358,12 @@ const Index = () => {
       loanAmount,
       interestRate,
       loanTenure,
+      reducingMethod,
       startMonth,
       startYear,
       partPayments,
     }));
-  }, [loanAmount, interestRate, loanTenure, startMonth, startYear, partPayments]);
+  }, [loanAmount, interestRate, loanTenure, reducingMethod, startMonth, startYear, partPayments]);
 
   // Warn before leaving the page if there are unsaved changes to a loaded loan
   useEffect(() => {
@@ -372,11 +386,13 @@ const Index = () => {
     const month = params.get('startMonth');
     const year = params.get('startYear');
     const payments = params.get('partPayments');
+    const method = params.get('reducingMethod');
     const view = params.get('view');
 
     if (amount) setLoanAmount(Number(amount));
     if (rate) setInterestRate(Number(rate));
     if (tenure) setLoanTenure(Number(tenure));
+    if (method === "monthly" || method === "daily") setReducingMethod(method);
     if (month) setStartMonth(Number(month));
     if (year) setStartYear(Number(year));
     if (payments) {
@@ -406,7 +422,8 @@ const Index = () => {
       loanTenure,
       startMonth,
       startYear,
-      partPayments
+      partPayments,
+      reducingMethod
     );
     setCalculation(resultWithPartPayments);
 
@@ -417,7 +434,8 @@ const Index = () => {
       loanTenure,
       startMonth,
       startYear,
-      []
+      [],
+      reducingMethod
     );
     setCalculationWithoutPartPayments(resultWithoutPartPayments);
 
@@ -431,7 +449,7 @@ const Index = () => {
       setInterestSavings(0);
       setTimeSavings(0);
     }
-  }, [loanAmount, interestRate, loanTenure, startMonth, startYear, partPayments]);
+  }, [loanAmount, interestRate, loanTenure, startMonth, startYear, partPayments, reducingMethod]);
 
   const isScheduleView = new URLSearchParams(window.location.search).get('view') === 'schedule';
 
@@ -630,6 +648,7 @@ const Index = () => {
               startMonth={startMonth}
               startYear={startYear}
               loanTenure={loanTenure}
+              reducingMethod={reducingMethod}
               showSchedule={showSchedule}
               setShowSchedule={setShowSchedule}
               loanAmount={loanAmount}
@@ -696,6 +715,8 @@ const Index = () => {
                   startMonth={startMonth}
                   setStartMonth={setStartMonth}
                   startYear={startYear}
+                  reducingMethod={reducingMethod}
+                  setReducingMethod={setReducingMethod}
                   setStartYear={setStartYear}
                 />
 
@@ -804,6 +825,7 @@ const Index = () => {
                 basePartPayments={partPayments}
                 startMonth={startMonth}
                 startYear={startYear}
+                reducingMethod={reducingMethod}
               />
             </TabsContent>
 

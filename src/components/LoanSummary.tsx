@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { exportToExcel, exportToPDF, exportToJSON, exportToCSV, exportDetailedPDFReport } from "@/utils/exportUtils";
 import { useCurrency } from "@/hooks/useCurrency";
+import type { ReducingMethod } from "@/utils/loanCalculations";
 
 interface LoanCalculation {
   emi: number;
@@ -49,6 +50,7 @@ interface LoanSummaryProps {
   setShowSchedule: (show: boolean) => void;
   loanAmount: number;
   interestRate: number;
+  reducingMethod: ReducingMethod;
   baseAmount?: number;
   baseRate?: number;
   baseTenure?: number;
@@ -66,6 +68,7 @@ export const LoanSummary = ({
   setShowSchedule,
   loanAmount,
   interestRate,
+  reducingMethod,
   baseAmount,
   baseRate,
   baseTenure,
@@ -130,6 +133,7 @@ export const LoanSummary = ({
       tenure: loanTenure.toString(),
       startMonth: startMonth.toString(),
       startYear: startYear.toString(),
+      reducingMethod,
     });
 
     if (partPayments.length > 0) {
@@ -386,6 +390,7 @@ export const LoanSummary = ({
                       loanTenure,
                       startMonth,
                       startYear
+                      , reducingMethod
                     }
                   )}
                 >
@@ -400,16 +405,16 @@ export const LoanSummary = ({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => exportToExcel(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments)}>
+                    <DropdownMenuItem onClick={() => exportToExcel(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments, reducingMethod)}>
                       Excel (.xlsx)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => exportToPDF(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments)}>
+                    <DropdownMenuItem onClick={() => exportToPDF(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments, reducingMethod)}>
                       PDF (.pdf)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => exportToJSON(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments)}>
+                    <DropdownMenuItem onClick={() => exportToJSON(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments, reducingMethod)}>
                       JSON (.json)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => exportToCSV(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments)}>
+                    <DropdownMenuItem onClick={() => exportToCSV(calculation.schedule, calculation.emi, calculation.totalInterest, calculation.totalAmount, partPayments, reducingMethod)}>
                       CSV (.csv)
                     </DropdownMenuItem>
                   </DropdownMenuContent>

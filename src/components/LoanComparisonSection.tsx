@@ -11,6 +11,7 @@ import { calculateLoanEMI } from "@/utils/loanCalculations";
 import { PartPayment } from "./PartPaymentSection";
 import { LOCAL_STORAGE_KEYS } from "@/config";
 import { useCurrency } from "@/hooks/useCurrency";
+import type { ReducingMethod } from "@/utils/loanCalculations";
 
 interface LoanScenario {
   id: string;
@@ -45,6 +46,7 @@ interface LoanComparisonSectionProps {
   basePartPayments: PartPayment[];
   startMonth: number;
   startYear: number;
+  reducingMethod: ReducingMethod;
 }
 
 export const LoanComparisonSection = ({
@@ -54,6 +56,7 @@ export const LoanComparisonSection = ({
   basePartPayments,
   startMonth,
   startYear,
+  reducingMethod,
 }: LoanComparisonSectionProps) => {
   const STORAGE_KEY = LOCAL_STORAGE_KEYS.COMPARISON_SCENARIOS;
   const { format: formatCurrency } = useCurrency();
@@ -139,6 +142,7 @@ export const LoanComparisonSection = ({
         startMonth,
         startYear,
         [] // No part payments for any scenario in comparison
+        , reducingMethod
       );
       newResults[scenario.id] = {
         emi: calc.emi,
@@ -148,7 +152,7 @@ export const LoanComparisonSection = ({
       };
     });
     setResults(newResults);
-  }, [scenarios, startMonth, startYear]);
+  }, [scenarios, startMonth, startYear, reducingMethod]);
 
   const addScenario = () => {
     if (scenarios.length >= 4) return;
