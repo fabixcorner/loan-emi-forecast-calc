@@ -308,11 +308,17 @@ const calculateDailyLoanEMI = (
 
   type ScheduledPayment = { date: Date; amount: number; strategy: PartPayment["strategy"] };
   const scheduledPayments: ScheduledPayment[] = [];
+  const firstPeriodStart = toUtcMonthStart(startYear, startMonth - 1);
   const originalEnd = toUtcMonthStart(startYear, startMonth - 1 + totalMonths);
   partPayments.forEach((payment) => {
-    const start = new Date(Date.UTC(payment.year, payment.month - 1, payment.day ?? 1));
+    const firstMonth = toUtcMonthStart(payment.year, payment.month - 1);
+    const paymentDay = Math.max(1, Math.min(payment.day ?? 1,
+      new Date(Date.UTC(payment.year, payment.month, 0)).getUTCDate()));
+    const start = new Date(Date.UTC(payment.year, payment.month - 1, paymentDay));
     if (payment.frequency === "one-time") {
-      scheduledPayments.push({ date: start, amount: payment.amount, strategy: payment.strategy });
+      if (start >= firstPeriodStart && start < originalEnd) {
+        scheduledPayments.push({ date: start, amount: payment.amount, strategy: payment.strategy });
+      }
       return;
     }
 
@@ -321,11 +327,11 @@ const calculateDailyLoanEMI = (
       : payment.frequency === "half-yearly" ? 6 : 12;
     let monthOffset = 0;
     while (true) {
-      const monthStart = toUtcMonthStart(payment.year, payment.month - 1 + monthOffset);
-      if (monthStart.getTime() > originalEnd.getTime()) break;
+      const monthStart = toUtcMonthStart(firstMonth.getUTCFullYear(), firstMonth.getUTCMonth() + monthOffset);
+      if (monthStart.getTime() >= originalEnd.getTime()) break;
       const lastDay = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
       const date = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), Math.min(payment.day ?? 1, lastDay)));
-      scheduledPayments.push({ date, amount: payment.amount, strategy: payment.strategy });
+      if (date >= firstPeriodStart) scheduledPayments.push({ date, amount: payment.amount, strategy: payment.strategy });
       monthOffset += increment;
     }
   });
