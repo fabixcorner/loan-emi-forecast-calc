@@ -310,7 +310,7 @@ export const PartPaymentSection = ({
             
             <div className="space-y-3">
               <div className="flex items-start gap-3">
-                <FieldLabel label="Month-Year" align="top" />
+                <FieldLabel label="Payment Date" align="top" />
                 <div className="flex-1 space-y-1">
                   <div className="grid grid-cols-2 gap-3">
                     <Select 

@@ -291,6 +291,7 @@ export const LoanSummary = ({
           basePartPayments={partPayments}
           startMonth={startMonth}
           startYear={startYear}
+          reducingMethod={reducingMethod}
         />
       )}
 
@@ -389,8 +390,8 @@ export const LoanSummary = ({
                       interestRate,
                       loanTenure,
                       startMonth,
-                      startYear
-                      , reducingMethod
+                      startYear,
+                      reducingMethod,
                     }
                   )}
                 >

@@ -715,9 +715,9 @@ const Index = () => {
                   startMonth={startMonth}
                   setStartMonth={setStartMonth}
                   startYear={startYear}
+                  setStartYear={setStartYear}
                   reducingMethod={reducingMethod}
                   setReducingMethod={setReducingMethod}
-                  setStartYear={setStartYear}
                 />
 
                 {/* Right Section - Loan Breakdown Chart */}
@@ -812,6 +812,7 @@ const Index = () => {
                 setShowSchedule={setShowSchedule}
                 loanAmount={loanAmount}
                 interestRate={interestRate}
+                reducingMethod={reducingMethod}
                 hideActionButtons={true}
               />
             </TabsContent>

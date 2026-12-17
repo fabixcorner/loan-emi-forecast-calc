@@ -141,8 +141,8 @@ export const LoanComparisonSection = ({
         scenario.loanTenure,
         startMonth,
         startYear,
-        [] // No part payments for any scenario in comparison
-        , reducingMethod
+        [], // No part payments for any scenario in comparison
+        reducingMethod
       );
       newResults[scenario.id] = {
         emi: calc.emi,

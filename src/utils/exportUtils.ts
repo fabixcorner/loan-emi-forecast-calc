@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { formatCurrency as fmtCurrencyLive, formatCurrencyPlain } from '@/lib/currency';
+import type { ReducingMethod } from '@/utils/loanCalculations';
 
 interface ScheduleRow {
   month: number;
@@ -26,7 +27,7 @@ const formatCurrency = (amount: number) => fmtCurrencyLive(amount);
 const formatCurrencyForPDF = (amount: number) =>
   formatCurrencyPlain(amount, { withThinSpace: false });
 
-export const exportToExcel = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[]) => {
+export const exportToExcel = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[], reducingMethod: ReducingMethod = 'monthly') => {
   const hasVariableEMI = schedule.length > 1 && 
     schedule.some((row, idx) => idx > 0 && Math.abs(row.emiAmount - schedule[idx - 1].emiAmount) > 1);
   const avgEMI = hasVariableEMI ? schedule.reduce((sum, row) => sum + row.emiAmount, 0) / schedule.length : emi;
@@ -40,6 +41,7 @@ export const exportToExcel = (schedule: ScheduleRow[], emi: number, totalInteres
     'Interest Amount': Math.round(row.interestAmount),
     'Part Payment': Math.round(row.partPayment),
     'Remaining Balance': Math.round(row.remainingBalance),
+    'Calculation Method': reducingMethod === 'daily' ? 'Daily reducing balance' : 'Monthly reducing balance',
   }));
 
   // Add summary at the end
@@ -52,6 +54,7 @@ export const exportToExcel = (schedule: ScheduleRow[], emi: number, totalInteres
     'Interest Amount': Math.round(totalInterest),
     'Part Payment': Math.round(schedule.reduce((sum, row) => sum + row.partPayment, 0)),
     'Remaining Balance': 0,
+    'Calculation Method': reducingMethod === 'daily' ? 'Daily reducing balance' : 'Monthly reducing balance',
   });
 
   const ws = XLSX.utils.json_to_sheet(data);
@@ -69,12 +72,13 @@ export const exportToExcel = (schedule: ScheduleRow[], emi: number, totalInteres
     { wch: 18 },
     { wch: 15 },
     { wch: 20 },
+    { wch: 24 },
   ];
 
   XLSX.writeFile(wb, 'EMI_Schedule.xlsx');
 };
 
-export const exportToPDF = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[]) => {
+export const exportToPDF = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[], reducingMethod: ReducingMethod = 'monthly') => {
   const doc = new jsPDF();
   const hasVariableEMI = schedule.length > 1 && 
     schedule.some((row, idx) => idx > 0 && Math.abs(row.emiAmount - schedule[idx - 1].emiAmount) > 1);
@@ -87,9 +91,10 @@ export const exportToPDF = (schedule: ScheduleRow[], emi: number, totalInterest:
   // Summary information - compact single line
   doc.setFontSize(9);
   doc.text(`${hasVariableEMI ? 'Avg. ' : ''}EMI: ${formatCurrencyForPDF(hasVariableEMI ? avgEMI : emi)}  |  Total: ${formatCurrencyForPDF(totalAmount)}  |  Interest: ${formatCurrencyForPDF(totalInterest)}`, 14, 24);
+  doc.text(`Calculation method: ${reducingMethod === 'daily' ? 'Daily' : 'Monthly'} reducing balance`, 14, 28);
   if (hasVariableEMI) {
     doc.setFontSize(7);
-    doc.text('Note: EMI amounts vary due to part payment strategies', 14, 28);
+    doc.text('Note: EMI amounts vary due to part payment strategies', 14, 32);
   }
   
   // Table data
@@ -104,7 +109,7 @@ export const exportToPDF = (schedule: ScheduleRow[], emi: number, totalInterest:
   ]);
 
   autoTable(doc, {
-    startY: hasVariableEMI ? 31 : 28,
+    startY: hasVariableEMI ? 35 : 31,
     head: [['#', 'Month', 'EMI', 'Principal', 'Interest', 'Part Pay', 'Balance']],
     body: tableData,
     theme: 'grid',
@@ -126,7 +131,7 @@ export const exportToPDF = (schedule: ScheduleRow[], emi: number, totalInterest:
   doc.save('EMI_Schedule.pdf');
 };
 
-export const exportToJSON = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[]) => {
+export const exportToJSON = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[], reducingMethod: ReducingMethod = 'monthly') => {
   const hasVariableEMI = schedule.length > 1 && 
     schedule.some((row, idx) => idx > 0 && Math.abs(row.emiAmount - schedule[idx - 1].emiAmount) > 1);
   const avgEMI = hasVariableEMI ? schedule.reduce((sum, row) => sum + row.emiAmount, 0) / schedule.length : emi;
@@ -138,6 +143,7 @@ export const exportToJSON = (schedule: ScheduleRow[], emi: number, totalInterest
       totalInterest: totalInterest,
       totalPrincipal: totalAmount - totalInterest,
       isVariableEMI: hasVariableEMI,
+      reducingMethod,
     },
     schedule: schedule.map((row, index) => ({
       serialNo: index + 1,
@@ -160,12 +166,12 @@ export const exportToJSON = (schedule: ScheduleRow[], emi: number, totalInterest
   URL.revokeObjectURL(url);
 };
 
-export const exportToCSV = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[]) => {
+export const exportToCSV = (schedule: ScheduleRow[], emi: number, totalInterest: number, totalAmount: number, partPayments?: any[], reducingMethod: ReducingMethod = 'monthly') => {
   const hasVariableEMI = schedule.length > 1 && 
     schedule.some((row, idx) => idx > 0 && Math.abs(row.emiAmount - schedule[idx - 1].emiAmount) > 1);
   const avgEMI = hasVariableEMI ? schedule.reduce((sum, row) => sum + row.emiAmount, 0) / schedule.length : emi;
   
-  const headers = ['Sr. No.', 'Month', 'Year', 'EMI Amount', 'Principal Amount', 'Interest Amount', 'Part Payment', 'Remaining Balance'];
+  const headers = ['Sr. No.', 'Month', 'Year', 'EMI Amount', 'Principal Amount', 'Interest Amount', 'Part Payment', 'Remaining Balance', 'Calculation Method'];
   
   const rows = schedule.map((row, index) => [
     index + 1,
@@ -176,6 +182,7 @@ export const exportToCSV = (schedule: ScheduleRow[], emi: number, totalInterest:
     Math.round(row.interestAmount),
     Math.round(row.partPayment),
     Math.round(row.remainingBalance),
+    reducingMethod === 'daily' ? 'Daily reducing balance' : 'Monthly reducing balance',
   ]);
 
   // Add summary row
@@ -188,6 +195,7 @@ export const exportToCSV = (schedule: ScheduleRow[], emi: number, totalInterest:
     Math.round(totalInterest),
     Math.round(schedule.reduce((sum, row) => sum + row.partPayment, 0)),
     '0',
+    reducingMethod === 'daily' ? 'Daily reducing balance' : 'Monthly reducing balance',
   ]);
 
   const csvContent = [
@@ -210,6 +218,7 @@ interface DetailedReportOptions {
   loanTenure: number;
   startMonth: number;
   startYear: number;
+  reducingMethod: ReducingMethod;
 }
 
 interface AffordabilityData {
@@ -447,6 +456,7 @@ export const exportDetailedPDFReport = (
   doc.text(`Start: ${getMonthName(options.startMonth)} ${options.startYear}`, 110, loanDetailsY);
   doc.text(`End: ${getMonthName(endMonth.month)} ${endMonth.year}`, 110, loanDetailsY + 6);
   doc.text(`Total Months: ${schedule.length}`, 110, loanDetailsY + 12);
+  doc.text(`Method: ${options.reducingMethod === 'daily' ? 'Daily reducing' : 'Monthly reducing'}`, 110, loanDetailsY + 18);
   
   // Summary Cards - compact
   const cardY = 85;
