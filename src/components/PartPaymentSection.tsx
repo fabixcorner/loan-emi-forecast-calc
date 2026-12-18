@@ -310,7 +310,7 @@ export const PartPaymentSection = ({
             
             <div className="space-y-3">
               <div className="flex items-start gap-3">
-                <FieldLabel label="Payment Date" align="top" />
+                <FieldLabel label="Date" align="top" />
                 <div className="flex-1 space-y-1">
                   <div className="grid grid-cols-2 gap-3">
                     <Select 
@@ -345,19 +345,22 @@ export const PartPaymentSection = ({
                       </SelectContent>
                     </Select>
                   </div>
-                  <Select
-                    value={(newPayment.day ?? 1).toString()}
-                    onValueChange={(value) => setNewPayment((prev) => ({ ...prev, day: parseInt(value) }))}
-                  >
-                    <SelectTrigger className="h-9" aria-label="Part payment day">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {getDayOptions().map((day) => (
-                        <SelectItem key={day} value={day.toString()}>{day}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground w-16 shrink-0">Day of month</span>
+                    <Select
+                      value={(newPayment.day ?? 1).toString()}
+                      onValueChange={(value) => setNewPayment((prev) => ({ ...prev, day: parseInt(value) }))}
+                    >
+                      <SelectTrigger className="h-9" aria-label="Part payment day">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {getDayOptions().map((day) => (
+                          <SelectItem key={day} value={day.toString()}>{day}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   {isDuplicate && (
                     <p className="text-xs text-destructive font-medium">
                       A part payment already exists for {getMonthName(newPayment.month)} {newPayment.year}

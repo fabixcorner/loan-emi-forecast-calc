@@ -653,6 +653,7 @@ const Index = () => {
               setShowSchedule={setShowSchedule}
               loanAmount={loanAmount}
               interestRate={interestRate}
+                reducingMethod={reducingMethod}
               hideActionButtons={true}
             />
           </>

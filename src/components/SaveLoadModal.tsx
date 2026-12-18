@@ -25,6 +25,7 @@ interface SavedCalc {
   loan_amount: number;
   interest_rate: number;
   loan_tenure: number;
+  reducing_method: "monthly" | "daily";
   start_month: number;
   start_year: number;
   part_payments: Json | null;

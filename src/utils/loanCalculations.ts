@@ -353,6 +353,12 @@ const calculateDailyLoanEMI = (
     let eventIndex = paymentIndex;
 
     for (let timestamp = period.start.getTime(); timestamp < period.end.getTime(); timestamp += 86_400_000) {
+      if (remainingBalance > 0) {
+        const day = new Date(timestamp);
+        const daysInYear = isLeapYear(day.getUTCFullYear()) ? 366 : 365;
+        interestAmount += remainingBalance * safeRate / 100 / daysInYear;
+      }
+
       while (eventIndex < scheduledPayments.length && scheduledPayments[eventIndex].date.getTime() === timestamp) {
         const payment = scheduledPayments[eventIndex];
         const appliedAmount = Math.min(payment.amount, remainingBalance);
@@ -360,11 +366,6 @@ const calculateDailyLoanEMI = (
         partPaymentAmount += appliedAmount;
         if (appliedAmount > 0 && payment.strategy === "reduce-emi") hasReduceEMIPayment = true;
         eventIndex++;
-      }
-      if (remainingBalance > 0) {
-        const day = new Date(timestamp);
-        const daysInYear = isLeapYear(day.getUTCFullYear()) ? 366 : 365;
-        interestAmount += remainingBalance * safeRate / 100 / daysInYear;
       }
     }
     paymentIndex = eventIndex;
